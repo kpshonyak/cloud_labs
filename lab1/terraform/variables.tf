@@ -21,3 +21,25 @@ variable "github_repo" {
   type        = string
   default     = "kpshonyak@102899188/cloud_labs@1454282159"
 }
+variable "min_tasks" {
+  description = "Minimum number of ECS tasks"
+  type        = number
+  default     = 1
+}
+
+variable "max_tasks" {
+  description = "Maximum number of ECS tasks (limit: 4)"
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.max_tasks <= 4
+    error_message = "Lab 2 limits the scaling policy to at most 4 tasks."
+  }
+}
+
+variable "cpu_target" {
+  description = "Target average CPU utilization (%) for target tracking"
+  type        = number
+  default     = 60
+}
