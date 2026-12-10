@@ -43,7 +43,10 @@ type Track struct {
 	PlaylistID  int64  `json:"playlist_id"`
 }
 
-type app struct{ db *pgxpool.Pool }
+type app struct {
+	db    *pgxpool.Pool
+	cache *cache
+}
 
 func main() {
 	loadAuthConfig()
@@ -69,7 +72,7 @@ func main() {
 		log.Fatalf("schema: %v", err)
 	}
 
-	a := &app{db: pool}
+	a := &app{db: pool, cache: newCache()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", a.health)
 	mux.HandleFunc("GET /playlists", a.listPlaylists)
@@ -220,12 +223,30 @@ func (a *app) listPlaylistTracks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listTracks(w http.ResponseWriter, r *http.Request) {
+	const key = "tracks:latest"
+
+	if body, ok := a.cache.get(r.Context(), key); ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Cache", "HIT")
+		_, _ = w.Write(body)
+		return
+	}
+
 	tracks, err := a.queryTracks(r, `SELECT `+trackCols+` FROM tracks ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, tracks)
+	body, err := json.Marshal(tracks)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "encode failed")
+		return
+	}
+	a.cache.set(r.Context(), key, body)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Cache", "MISS")
+	_, _ = w.Write(body)
 }
 
 func (a *app) createTrack(w http.ResponseWriter, r *http.Request) {

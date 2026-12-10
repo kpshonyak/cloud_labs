@@ -67,7 +67,12 @@ resource "aws_ecs_task_definition" "app" {
 
       portMappings = [{ containerPort = 8080, protocol = "tcp" }]
 
-      environment = [{ name = "PORT", value = "8080" }]
+      environment = [
+      { name = "PORT", value = "8080" },
+      { name = "REDIS_ADDR", value = "${aws_elasticache_cluster.redis.cache_nodes[0].address}:6379" },
+      { name = "CACHE_ENABLED", value = tostring(var.cache_enabled) },
+      { name = "CACHE_TTL_SECONDS", value = tostring(var.cache_ttl_seconds) },
+      ]
 
       secrets = [
         { name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.db_url.arn },

@@ -100,6 +100,25 @@ resource "aws_cloudwatch_dashboard" "scaling" {
           ]
         }
       },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 18
+        width  = 24
+        height = 6
+        properties = {
+          title  = "Database CPU (%) and cache hit rate (%)"
+          view   = "timeSeries"
+          region = var.aws_region
+          period = 60
+          stat   = "Average"
+          metrics = [
+            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.main.identifier, { label = "database CPU" }],
+            ["AWS/ElastiCache", "CacheHitRate", "CacheClusterId", aws_elasticache_cluster.redis.cluster_id, "CacheNodeId", "0001", { label = "cache hit rate" }],
+          ]
+          yAxis = { left = { min = 0, max = 100 } }
+        }
+      },
     ]
   })
 }

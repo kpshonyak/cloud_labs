@@ -43,3 +43,14 @@ variable "cpu_target" {
   type        = number
   default     = 60
 }
+variable "cache_enabled" {
+  description = "Turn the Redis cache for GET /tracks on or off"
+  type        = bool
+  default     = true
+}
+
+variable "cache_ttl_seconds" {
+  description = "How long a cached list of tracks lives in Redis"
+  type        = number
+  default     = 30
+}
