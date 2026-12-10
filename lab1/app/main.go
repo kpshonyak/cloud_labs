@@ -211,7 +211,7 @@ func (a *app) listPlaylistTracks(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	tracks, err := a.queryTracks(r, `SELECT `+trackCols+` FROM tracks WHERE playlist_id = $1 ORDER BY id`, id)
+	tracks, err := a.queryTracks(r, `SELECT `+trackCols+` FROM tracks WHERE playlist_id = $1 ORDER BY id DESC LIMIT 100`, id)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -220,7 +220,7 @@ func (a *app) listPlaylistTracks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listTracks(w http.ResponseWriter, r *http.Request) {
-	tracks, err := a.queryTracks(r, `SELECT `+trackCols+` FROM tracks ORDER BY id`)
+	tracks, err := a.queryTracks(r, `SELECT `+trackCols+` FROM tracks ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
