@@ -3,11 +3,11 @@ import { check, fail, sleep } from 'k6';
 
 const BASE_URL = __ENV.BASE_URL;
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD;
-const VUS = Number(__ENV.VUS || 30);
+const VUS = Number(__ENV.VUS || 300);
 
 export const options = {
   stages: [
-    { duration: __ENV.RAMP_UP || '3m', target: VUS },
+    { duration: __ENV.RAMP_UP || '2m', target: VUS },
     { duration: __ENV.STEADY || '5m', target: VUS },
     { duration: __ENV.RAMP_DOWN || '2m', target: 0 },
   ],

@@ -19,7 +19,7 @@ resource "aws_appautoscaling_policy" "cpu" {
     }
 
     target_value       = var.cpu_target
-    scale_out_cooldown = 60
+    scale_out_cooldown = 180
     scale_in_cooldown  = 300
   }
 }
