@@ -1,4 +1,4 @@
-FUNCTIONS := ingest processor
+FUNCTIONS := ingest processor history
 
 .PHONY: build test clean $(FUNCTIONS)
 

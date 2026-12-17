@@ -23,3 +23,7 @@ output "db_endpoint" {
   description = "Адреса бази (доступна лише зсередини VPC)"
   value       = aws_db_instance.main.endpoint
 }
+
+output "api_base_url" {
+  value = aws_apigatewayv2_api.main.api_endpoint
+}
