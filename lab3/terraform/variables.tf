@@ -15,3 +15,9 @@ variable "log_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "db_instance_class" {
+  description = "Клас інстансу RDS "
+  type        = string
+  default     = "db.t4g.micro"
+}

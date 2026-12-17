@@ -13,3 +13,13 @@ output "queue_url" {
   description = "Адреса черги SQS"
   value       = aws_sqs_queue.measurements.url
 }
+
+output "dlq_url" {
+  description = "Адреса черги недоставлених повідомлень"
+  value       = aws_sqs_queue.measurements_dlq.url
+}
+
+output "db_endpoint" {
+  description = "Адреса бази (доступна лише зсередини VPC)"
+  value       = aws_db_instance.main.endpoint
+}

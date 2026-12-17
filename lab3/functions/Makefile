@@ -1,4 +1,4 @@
-FUNCTIONS := ingest
+FUNCTIONS := ingest processor
 
 .PHONY: build test clean $(FUNCTIONS)
 
