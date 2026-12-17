@@ -1,3 +1,5 @@
+# Функція-обробник: тригер — нові повідомлення в черзі measurements.
+
 data "archive_file" "processor" {
   type        = "zip"
   source_file = "${path.module}/../functions/build/processor/bootstrap"
@@ -9,11 +11,14 @@ resource "aws_iam_role" "processor" {
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
 }
 
+# Журнали + створення мережевих інтерфейсів у VPC (без цього функція не стартує в VPC).
 resource "aws_iam_role_policy_attachment" "processor_vpc" {
   role       = aws_iam_role.processor.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
+# Права, які потрібні сервісу Lambda, щоб забирати повідомлення з черги
+# від імені функції і видаляти успішно оброблені. Лише ця одна черга.
 data "aws_iam_policy_document" "processor_sqs" {
   statement {
     actions = [
@@ -56,25 +61,33 @@ resource "aws_lambda_function" "processor" {
 
   environment {
     variables = {
-      DATABASE_URL = local.database_url
+      DATABASE_URL   = local.database_url
+      DYNAMODB_TABLE = aws_dynamodb_table.raw.name
     }
   }
 
   depends_on = [
     aws_cloudwatch_log_group.processor,
     aws_iam_role_policy_attachment.processor_vpc,
+    aws_iam_role_policy.processor_dynamodb,
+    aws_vpc_endpoint.dynamodb,
+    aws_vpc_security_group_egress_rule.lambda_to_dynamodb,
   ]
 }
 
+# Тригер: сервіс Lambda сам опитує чергу і викликає функцію з пакетом повідомлень.
 resource "aws_lambda_event_source_mapping" "processor" {
   event_source_arn = aws_sqs_queue.measurements.arn
   function_name    = aws_lambda_function.processor.arn
 
-  batch_size                         = 10 
-  maximum_batching_window_in_seconds = 1  
+  batch_size                         = 10 # до 10 повідомлень за один виклик
+  maximum_batching_window_in_seconds = 1  # або скільки набралося за 1 с
 
+  # Функція повертає список невдалих повідомлень — повторюються лише вони.
   function_response_types = ["ReportBatchItemFailures"]
 
+  # Не більше 2 одночасних виконань обробника: залишає місце приймачу
+  # (ліміт акаунта — 10) і обмежує кількість з'єднань до бази.
   scaling_config {
     maximum_concurrency = 2
   }

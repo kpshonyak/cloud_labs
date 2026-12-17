@@ -38,14 +38,18 @@ resource "aws_lambda_function" "history" {
 
   environment {
     variables = {
-      DATABASE_URL = local.database_url
-      API_KEY      = random_password.api_key.result
+      DATABASE_URL   = local.database_url
+      API_KEY        = random_password.api_key.result
+      DYNAMODB_TABLE = aws_dynamodb_table.raw.name
     }
   }
 
   depends_on = [
     aws_cloudwatch_log_group.history,
     aws_iam_role_policy_attachment.history_vpc,
+    aws_iam_role_policy.history_dynamodb,
+    aws_vpc_endpoint.dynamodb,
+    aws_vpc_security_group_egress_rule.lambda_to_dynamodb,
   ]
 }
 

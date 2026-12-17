@@ -13,9 +13,12 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/kpshonyak/cloud_labs/lab3/functions/internal/db"
+	"github.com/kpshonyak/cloud_labs/lab3/functions/internal/raw"
 )
 
 const (
@@ -28,10 +31,18 @@ var (
 	pool    *pgxpool.Pool
 	poolErr error
 	apiKey  = []byte(os.Getenv("API_KEY"))
+
+	ddb      *dynamodb.Client
+	rawTable = os.Getenv("DYNAMODB_TABLE")
 )
 
 func init() {
 	pool, poolErr = db.Connect(context.Background())
+	if rawTable != "" {
+		if cfg, err := config.LoadDefaultConfig(context.Background()); err == nil {
+			ddb = dynamodb.NewFromConfig(cfg)
+		}
+	}
 }
 
 type historyQuery struct {
@@ -103,17 +114,41 @@ func handler(ctx context.Context, req events.APIGatewayV2HTTPRequest) (events.AP
 		return reply(http.StatusBadRequest, map[string]string{"error": err.Error()}), nil
 	}
 
-	started := time.Now()
-	rows, err := db.History(ctx, pool, sensorID, hq.from, hq.to, hq.limit)
-	if err != nil {
-		log.Printf("history query failed: %v", err)
-		return reply(http.StatusInternalServerError, map[string]string{"error": "database error"}), nil
+	source := req.QueryStringParameters["source"]
+	if source == "" {
+		source = "rds"
 	}
-	log.Printf("history sensor=%s from=%s to=%s limit=%d rows=%d query_ms=%d",
-		sensorID, hq.from.Format(time.RFC3339), hq.to.Format(time.RFC3339), hq.limit, len(rows),
+
+	started := time.Now()
+	var result any
+	var count int
+	switch source {
+	case "rds":
+		rows, err := db.History(ctx, pool, sensorID, hq.from, hq.to, hq.limit)
+		if err != nil {
+			log.Printf("history query failed: %v", err)
+			return reply(http.StatusInternalServerError, map[string]string{"error": "database error"}), nil
+		}
+		result, count = rows, len(rows)
+	case "dynamodb":
+		if ddb == nil {
+			return reply(http.StatusBadRequest, map[string]string{"error": "dynamodb source is not configured"}), nil
+		}
+		rows, err := raw.History(ctx, ddb, rawTable, sensorID, hq.from, hq.to, hq.limit)
+		if err != nil {
+			log.Printf("dynamodb query failed: %v", err)
+			return reply(http.StatusInternalServerError, map[string]string{"error": "database error"}), nil
+		}
+		result, count = rows, len(rows)
+	default:
+		return reply(http.StatusBadRequest, map[string]string{"error": "source must be rds or dynamodb"}), nil
+	}
+
+	log.Printf("history source=%s sensor=%s from=%s to=%s limit=%d rows=%d query_ms=%d",
+		source, sensorID, hq.from.Format(time.RFC3339), hq.to.Format(time.RFC3339), hq.limit, count,
 		time.Since(started).Milliseconds())
 
-	return reply(http.StatusOK, rows), nil
+	return reply(http.StatusOK, result), nil
 }
 
 func reply(status int, payload any) events.APIGatewayV2HTTPResponse {
