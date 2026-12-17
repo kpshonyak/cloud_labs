@@ -30,6 +30,14 @@ type Record struct {
 }
 
 func item(r Record, now time.Time) map[string]types.AttributeValue {
+	it := baseItem(r, now)
+	if r.M.ObjectKey != "" {
+		it["object_key"] = &types.AttributeValueMemberS{Value: r.M.ObjectKey}
+	}
+	return it
+}
+
+func baseItem(r Record, now time.Time) map[string]types.AttributeValue {
 	num := func(f float64) types.AttributeValue {
 		return &types.AttributeValueMemberN{Value: strconv.FormatFloat(f, 'f', -1, 64)}
 	}
@@ -110,6 +118,7 @@ type Row struct {
 	MeasuredAt string   `json:"measured_at"`
 	ReceivedAt string   `json:"received_at"`
 	MessageID  string   `json:"message_id"`
+	ObjectKey  string   `json:"object_key,omitempty"`
 }
 
 type Location struct {
@@ -144,6 +153,7 @@ func History(ctx context.Context, client *dynamodb.Client, table, sensorID strin
 			MeasuredAt: s(it["measured_at"]),
 			ReceivedAt: s(it["received_at"]),
 			MessageID:  s(it["message_id"]),
+			ObjectKey:  s(it["object_key"]),
 		})
 	}
 	return rows, nil

@@ -61,8 +61,9 @@ resource "aws_lambda_function" "ingest" {
 
   environment {
     variables = {
-      QUEUE_URL = aws_sqs_queue.measurements.url
-      API_KEY   = random_password.api_key.result
+      QUEUE_URL     = aws_sqs_queue.measurements.url
+      API_KEY       = random_password.api_key.result
+      IMAGES_BUCKET = aws_s3_bucket.images.bucket
     }
   }
 

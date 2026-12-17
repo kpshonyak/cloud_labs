@@ -43,3 +43,22 @@ func TestParseErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCamera(t *testing.T) {
+	ok := `{"sensor_id":"cam-01","sensor_type":"camera","value":52344,"unit":"B","location":{"lat":49.84,"lon":24.03},"measured_at":"2026-12-17T12:00:00.000Z","object_key":"cameras/cam-01/2026-12-17T12:00:00.000Z.jpg"}`
+	m, err := Parse([]byte(ok))
+	if err != nil || m.ObjectKey == "" {
+		t.Fatalf("valid camera message rejected: %v", err)
+	}
+	bad := map[string]string{
+		"no key":     strings.Replace(ok, `,"object_key":"cameras/cam-01/2026-12-17T12:00:00.000Z.jpg"`, ``, 1),
+		"other cam":  strings.Replace(ok, `cameras/cam-01/`, `cameras/cam-02/`, 1),
+		"too big":    strings.Replace(ok, `52344`, `2000000`, 1),
+		"fractional": strings.Replace(ok, `52344`, `523.5`, 1),
+	}
+	for name, body := range bad {
+		if _, err := Parse([]byte(body)); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+}

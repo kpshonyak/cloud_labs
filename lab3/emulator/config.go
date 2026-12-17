@@ -29,6 +29,7 @@ type Config struct {
 	DurationStr string         `json:"duration"`
 	MaxInFlight int            `json:"max_in_flight"`
 	Sensors     []SensorConfig `json:"sensors"`
+	Cameras     []CameraConfig `json:"cameras"`
 	Duration    time.Duration  `json:"-"`
 }
 
@@ -77,6 +78,21 @@ func loadConfig() (*Config, error) {
 		// обмеження з умови: від 20 до 100 мс між надсиланнями
 		if s.IntervalMS < 20 || s.IntervalMS > 100 {
 			return nil, fmt.Errorf("sensor %s: interval_ms must be 20..100, got %d", s.ID, s.IntervalMS)
+		}
+	}
+	for i := range cfg.Cameras {
+		c := &cfg.Cameras[i]
+		if c.ID == "" {
+			return nil, fmt.Errorf("camera must have id")
+		}
+		if c.IntervalS < 10 || c.IntervalS > 30 {
+			return nil, fmt.Errorf("camera %s: interval_s must be 10..30, got %d", c.ID, c.IntervalS)
+		}
+		if c.Width == 0 {
+			c.Width, c.Height = 640, 480
+		}
+		if c.Width < 16 || c.Height < 16 || c.Width > 1920 || c.Height > 1080 {
+			return nil, fmt.Errorf("camera %s: size must be from 16x16 to 1920x1080", c.ID)
 		}
 	}
 	return &cfg, nil

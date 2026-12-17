@@ -1,3 +1,7 @@
+// Lambda-обробник: тригер — нові повідомлення в SQS (пакетами до 10).
+// Для кожного повідомлення: розбір -> обробка за типом -> запис у базу.
+// Невдалі повідомлення повертаються в batchItemFailures — SQS доставить
+// повторно лише їх, а не весь пакет (див. docs/PROCESSING.md).
 package main
 
 import (
@@ -44,6 +48,8 @@ func init() {
 	}
 }
 
+// ensureSchema виконується при першому виклику кожного екземпляра.
+// Якщо база ще недоступна — спробуємо на наступному виклику.
 func ensureSchema(ctx context.Context) error {
 	schemaMu.Lock()
 	defer schemaMu.Unlock()
@@ -128,7 +134,19 @@ func handler(ctx context.Context, ev events.SQSEvent) (events.SQSEventResponse, 
 	return resp, nil
 }
 
+// handleOne повертає: чи вставлено рядок, опис аномалії (або ""), помилку.
 func handleOne(ctx context.Context, rec events.SQSMessage, m measurement.Measurement) (bool, string, error) {
+	if m.SensorType == "camera" {
+		ok, err := db.InsertSnapshot(ctx, pool, m, rec.MessageId)
+		if err != nil {
+			return false, "", fmt.Errorf("insert snapshot: %w", err)
+		}
+		if ok {
+			log.Printf("SNAPSHOT sensor=%s key=%s size=%d", m.SensorID, m.ObjectKey, int64(m.Value))
+		}
+		return ok, "", nil
+	}
+
 	prev, err := db.PrevNormal(ctx, pool, m.SensorID, m.MeasuredAt)
 	if err != nil {
 		return false, "", fmt.Errorf("select previous: %w", err)

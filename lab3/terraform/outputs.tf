@@ -31,3 +31,7 @@ output "api_base_url" {
 output "dynamodb_table" {
   value = aws_dynamodb_table.raw.name
 }
+
+output "images_bucket" {
+  value = aws_s3_bucket.images.bucket
+}

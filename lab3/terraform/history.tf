@@ -41,6 +41,7 @@ resource "aws_lambda_function" "history" {
       DATABASE_URL   = local.database_url
       API_KEY        = random_password.api_key.result
       DYNAMODB_TABLE = aws_dynamodb_table.raw.name
+      IMAGES_BUCKET  = aws_s3_bucket.images.bucket
     }
   }
 

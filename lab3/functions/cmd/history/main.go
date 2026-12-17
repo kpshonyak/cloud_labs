@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/kpshonyak/cloud_labs/lab3/functions/internal/blob"
 	"github.com/kpshonyak/cloud_labs/lab3/functions/internal/db"
 	"github.com/kpshonyak/cloud_labs/lab3/functions/internal/raw"
 )
@@ -34,6 +35,7 @@ var (
 
 	ddb      *dynamodb.Client
 	rawTable = os.Getenv("DYNAMODB_TABLE")
+	images   *blob.Store
 )
 
 func init() {
@@ -42,6 +44,9 @@ func init() {
 		if cfg, err := config.LoadDefaultConfig(context.Background()); err == nil {
 			ddb = dynamodb.NewFromConfig(cfg)
 		}
+	}
+	if bucket := os.Getenv("IMAGES_BUCKET"); bucket != "" {
+		images, _ = blob.New(context.Background(), bucket)
 	}
 }
 
@@ -124,6 +129,20 @@ func handler(ctx context.Context, req events.APIGatewayV2HTTPRequest) (events.AP
 	var count int
 	switch source {
 	case "rds":
+		isCamera, err := db.IsCamera(ctx, pool, sensorID)
+		if err != nil {
+			log.Printf("camera check failed: %v", err)
+			return reply(http.StatusInternalServerError, map[string]string{"error": "database error"}), nil
+		}
+		if isCamera {
+			snaps, err := cameraHistory(ctx, sensorID, hq)
+			if err != nil {
+				log.Printf("camera history failed: %v", err)
+				return reply(http.StatusInternalServerError, map[string]string{"error": "database error"}), nil
+			}
+			result, count = snaps, len(snaps)
+			break
+		}
 		rows, err := db.History(ctx, pool, sensorID, hq.from, hq.to, hq.limit)
 		if err != nil {
 			log.Printf("history query failed: %v", err)
@@ -149,6 +168,24 @@ func handler(ctx context.Context, req events.APIGatewayV2HTTPRequest) (events.AP
 		time.Since(started).Milliseconds())
 
 	return reply(http.StatusOK, result), nil
+}
+
+func cameraHistory(ctx context.Context, sensorID string, hq historyQuery) ([]db.Snapshot, error) {
+	snaps, err := db.Snapshots(ctx, pool, sensorID, hq.from, hq.to, hq.limit)
+	if err != nil {
+		return nil, err
+	}
+	if images == nil {
+		return snaps, nil
+	}
+	for i := range snaps {
+		url, expires, err := images.DownloadURL(ctx, snaps[i].ObjectKey)
+		if err != nil {
+			return nil, err
+		}
+		snaps[i].ImageURL, snaps[i].URLExpires = url, expires
+	}
+	return snaps, nil
 }
 
 func reply(status int, payload any) events.APIGatewayV2HTTPResponse {

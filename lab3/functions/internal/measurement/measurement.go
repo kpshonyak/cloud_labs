@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -11,7 +12,10 @@ var SensorTypes = map[string]bool{
 	"temperature": true,
 	"humidity":    true,
 	"illuminance": true,
+	"camera":      true,
 }
+
+const MaxImageBytes = 1 << 20
 
 type Location struct {
 	Lat float64 `json:"lat"`
@@ -25,6 +29,7 @@ type Measurement struct {
 	Unit       string    `json:"unit"`
 	Location   Location  `json:"location"`
 	MeasuredAt time.Time `json:"measured_at"`
+	ObjectKey  string    `json:"object_key,omitempty"`
 }
 
 type raw struct {
@@ -37,6 +42,7 @@ type raw struct {
 		Lon *float64 `json:"lon"`
 	} `json:"location"`
 	MeasuredAt *string `json:"measured_at"`
+	ObjectKey  *string `json:"object_key"`
 }
 
 func Parse(body []byte) (Measurement, error) {
@@ -53,7 +59,7 @@ func Parse(body []byte) (Measurement, error) {
 	case r.SensorType == nil:
 		return Measurement{}, fmt.Errorf("sensor_type is required")
 	case !SensorTypes[*r.SensorType]:
-		return Measurement{}, fmt.Errorf("sensor_type must be one of temperature, humidity, illuminance")
+		return Measurement{}, fmt.Errorf("sensor_type must be one of temperature, humidity, illuminance, camera")
 	case r.Value == nil:
 		return Measurement{}, fmt.Errorf("value is required")
 	case math.IsNaN(*r.Value) || math.IsInf(*r.Value, 0):
@@ -78,6 +84,17 @@ func Parse(body []byte) (Measurement, error) {
 		return Measurement{}, fmt.Errorf("measured_at must be in UTC (suffix Z)")
 	}
 
+	objectKey := ""
+	if *r.SensorType == "camera" {
+		if r.ObjectKey == nil || !strings.HasPrefix(*r.ObjectKey, CameraKeyPrefix(*r.SensorID)) {
+			return Measurement{}, fmt.Errorf("object_key is required for camera and must start with %s", CameraKeyPrefix(*r.SensorID))
+		}
+		if *r.Value < 1 || *r.Value > MaxImageBytes || *r.Value != math.Trunc(*r.Value) {
+			return Measurement{}, fmt.Errorf("value for camera is the image size in bytes, from 1 to %d", MaxImageBytes)
+		}
+		objectKey = *r.ObjectKey
+	}
+
 	return Measurement{
 		SensorID:   *r.SensorID,
 		SensorType: *r.SensorType,
@@ -85,5 +102,10 @@ func Parse(body []byte) (Measurement, error) {
 		Unit:       *r.Unit,
 		Location:   Location{Lat: *r.Location.Lat, Lon: *r.Location.Lon},
 		MeasuredAt: t.UTC(),
+		ObjectKey:  objectKey,
 	}, nil
+}
+
+func CameraKeyPrefix(sensorID string) string {
+	return "cameras/" + sensorID + "/"
 }

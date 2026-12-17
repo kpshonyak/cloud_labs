@@ -1,4 +1,4 @@
-FUNCTIONS := ingest processor history
+FUNCTIONS := ingest processor history uploadurl
 
 .PHONY: build test clean $(FUNCTIONS)
 

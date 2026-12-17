@@ -33,13 +33,23 @@
       "type": "illuminance",
       "unit": "lx",
       "interval_ms": 20,
-      "lat": 49.8350,
-      "lon": 24.0140,
+      "lat": 49.835,
+      "lon": 24.014,
       "base": 400.0,
       "step": 15.0,
       "min": 100.0,
       "max": 1000.0,
       "anomaly_rate": 0.01
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam-lviv-01",
+      "interval_s": 15,
+      "lat": 49.841,
+      "lon": 24.026,
+      "width": 640,
+      "height": 480
     }
   ]
 }

@@ -46,6 +46,17 @@ func main() {
 		}()
 		log.Printf("started sensor %s (%s) every %d ms", sc.ID, sc.Type, sc.IntervalMS)
 	}
+	cameras := make([]*Camera, 0, len(cfg.Cameras))
+	for _, cc := range cfg.Cameras {
+		c := NewCamera(cc)
+		cameras = append(cameras, c)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.Run(ctx, client, cfg.IngestURL, cfg.APIKey)
+		}()
+		log.Printf("started camera %s every %d s, %dx%d", cc.ID, cc.IntervalS, cc.Width, cc.Height)
+	}
 	log.Printf("sending to %s for %s", cfg.IngestURL, cfg.Duration)
 
 	// Кожні 5 секунд пишемо в журнал лічильники.
@@ -58,9 +69,11 @@ func main() {
 		select {
 		case <-ticker.C:
 			logStats(sensors)
+			logCameras(cameras)
 		case <-done:
 			log.Println("stopped, final stats:")
 			logStats(sensors)
+			logCameras(cameras)
 			return
 		}
 	}
@@ -74,4 +87,10 @@ func logStats(sensors []*Sensor) {
 		log.Printf("  %-14s sent=%d errors=%d skipped=%d", s.cfg.ID, a, b, c)
 	}
 	log.Printf("  TOTAL          sent=%d errors=%d skipped=%d", sent, errs, skipped)
+}
+
+func logCameras(cameras []*Camera) {
+	for _, c := range cameras {
+		log.Printf("  %-14s shots=%d errors=%d", c.cfg.ID, c.shots.Load(), c.errors.Load())
+	}
 }
